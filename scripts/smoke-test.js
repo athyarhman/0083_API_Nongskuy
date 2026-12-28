@@ -197,6 +197,28 @@ async function main() {
     participants.status === 200 && participants.json.data.length === 1,
   );
 
+  const participantSearch = await request(
+    'GET',
+    `/plans/${newPlanId}/participants?q=${encodeURIComponent('sinta')}`,
+    { token: refreshedToken },
+  );
+  check(
+    'GET /plans/:id/participants?q=sinta (search)',
+    participantSearch.status === 200 &&
+      participantSearch.json.data.length === 1 &&
+      participantSearch.json.data[0].userName === 'Sinta Maharani',
+  );
+
+  const participantSearchEmpty = await request(
+    'GET',
+    `/plans/${newPlanId}/participants?q=${encodeURIComponent('tidak-ada')}`,
+    { token: refreshedToken },
+  );
+  check(
+    'GET /plans/:id/participants?q=tidak-ada (hasil kosong)',
+    participantSearchEmpty.status === 200 && participantSearchEmpty.json.data.length === 0,
+  );
+
   // ---------------------------------------------------------------- ulasan
   log('\n[6] Ulasan (CRUD)');
   const review = await request('POST', `/cafes/${newCafeId}/reviews`, {
@@ -218,8 +240,41 @@ async function main() {
   });
   check('PUT /reviews/:id', updateReview.status === 200 && updateReview.json.data.rating === 4);
 
+  const reviewSearch = await request(
+    'GET',
+    `/cafes/${newCafeId}/reviews?q=${encodeURIComponent('diperbarui')}`,
+  );
+  const reviewSearchEmpty = await request(
+    'GET',
+    `/cafes/${newCafeId}/reviews?q=${encodeURIComponent('tidak-ada')}`,
+  );
+  check(
+    'GET /cafes/:id/reviews?q=diperbarui (search)',
+    reviewSearch.status === 200 &&
+      reviewSearch.json.data.length === 1 &&
+      reviewSearch.json.data[0].comment.includes('diperbarui'),
+  );
+  check(
+    'GET /cafes/:id/reviews?q=tidak-ada (hasil kosong)',
+    reviewSearchEmpty.status === 200 && reviewSearchEmpty.json.data.length === 0,
+  );
+
   const myReviews = await request('GET', '/reviews/me', { token: refreshedToken });
   check('GET /reviews/me', myReviews.status === 200 && myReviews.json.data.length > 0);
+
+  const myReviewSearch = await request('GET', '/reviews/me?q=diperbarui', {
+    token: refreshedToken,
+  });
+  const myReviewSearchEmpty = await request('GET', '/reviews/me?q=tidak-ada', {
+    token: refreshedToken,
+  });
+  check(
+    'GET /reviews/me?q=diperbarui (search)',
+    myReviewSearch.status === 200 &&
+      myReviewSearch.json.data.some((item) => item.id === reviewId) &&
+      myReviewSearchEmpty.status === 200 &&
+      myReviewSearchEmpty.json.data.length === 0,
+  );
 
   // ---------------------------------------------------------------- admin
   log('\n[7] Admin (stats, manajemen pengguna)');
