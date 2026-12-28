@@ -410,7 +410,7 @@ router.patch(
 /**
  * GET /api/plans/:id/participants
  * Host dan ADMIN melihat semua pengaju; pengguna lain hanya melihat peserta
- * yang sudah disetujui.
+ * yang sudah disetujui. Mendukung pencarian nama, email, atau catatan (q).
  */
 router.get(
   '/:id/participants',
@@ -422,16 +422,26 @@ router.get(
     }
     const plan = planResult.rows[0];
     const canManage = plan.host_id === req.user.id || req.user.role === 'ADMIN';
+    const search = stringQuery(req.query.q);
 
     const statusFilter = canManage ? '' : `AND pp.status = 'APPROVED'`;
+    const values = [req.params.id];
+    let searchClause = '';
+    if (search) {
+      values.push(`%${search.toLowerCase()}%`);
+      searchClause = `AND (LOWER(u.name) LIKE $${values.length}
+                       OR LOWER(u.email) LIKE $${values.length}
+                       OR LOWER(COALESCE(pp.note, '')) LIKE $${values.length})`;
+    }
+
     const result = await query(
       `SELECT pp.*, u.name AS user_name, u.email AS user_email,
               u.avatar_url AS user_avatar_url, u.bio AS user_bio
        FROM plan_participants pp
        JOIN users u ON u.id = pp.user_id
-       WHERE pp.plan_id = $1 ${statusFilter}
+       WHERE pp.plan_id = $1 ${statusFilter} ${searchClause}
        ORDER BY (pp.status = 'PENDING') DESC, pp.joined_at ASC`,
-      [req.params.id],
+      values,
     );
 
     return ok(res, result.rows.map(toParticipantResponse), 'Daftar peserta berhasil dimuat', {
